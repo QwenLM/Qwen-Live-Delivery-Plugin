@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="color-scheme" content="light" />
     <title>持续交付</title>
     <link rel="icon" type="image/svg+xml" href="assets/qwen-mark.svg" />
@@ -15,7 +15,7 @@
     <svg class="symbols" aria-hidden="true">
       <defs>
         <symbol id="i-down" viewBox="0 0 24 24">
-          <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          <path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3" />
         </symbol>
         <symbol id="i-expand" viewBox="0 0 24 24">
           <path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" />
@@ -29,69 +29,195 @@
         <symbol id="i-out" viewBox="0 0 24 24">
           <path d="M14 4h6v6m0-6L10 14M10 4H4v16h16v-6" />
         </symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24">
+          <path d="M20 11a8 8 0 1 0 2 5.3M20 4v7h-7" />
+        </symbol>
+        <symbol id="i-desktop" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="12" rx="2" />
+          <path d="M8 20h8M12 16v4" />
+        </symbol>
+        <symbol id="i-mobile" viewBox="0 0 24 24">
+          <rect x="7" y="3" width="10" height="18" rx="2" />
+          <path d="M11 18h2" />
+        </symbol>
+        <symbol id="i-sidebar" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M9 4v16" />
+        </symbol>
+        <symbol id="i-chevron-left" viewBox="0 0 24 24">
+          <path d="m15 18-6-6 6-6" />
+        </symbol>
+        <symbol id="i-help" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.1-2.3 3.4M12 17.2h.01" />
+        </symbol>
+        <symbol id="i-stop" viewBox="0 0 16 16">
+          <rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-more" viewBox="0 0 24 24">
+          <circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+          <circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="i-pointer" viewBox="0 0 24 24">
+          <path d="M12 19V5m-5 5 5-5 5 5" />
+        </symbol>
       </defs>
     </svg>
 
     <header class="topbar">
-      <div class="brand"><img src="assets/qwen-mark.svg" alt="" /><span>持续交付</span></div>
-      <div class="top-actions">
-        <select id="run-select" aria-label="切换任务" hidden></select>
-        <button id="new-task-button" class="quiet" hidden>＋ 新建任务</button>
-        <button id="budget-button" class="quiet" disabled>
-          <svg><use href="#i-clock" /></svg><span id="budget-label">总预算</span>
+      <div class="top-left">
+        <div class="brand"><img src="assets/qwen-mark.svg" alt="" /><span>持续交付</span></div>
+        <span class="top-slash" id="run-select-divider" aria-hidden="true" hidden>/</span>
+        <div class="run-select-wrap" id="run-select-wrap" hidden>
+          <span class="run-select-dot" id="run-select-dot" aria-hidden="true"></span>
+          <select id="run-select" aria-label="切换任务" hidden></select>
+        </div>
+      </div>
+      <div class="top-actions" id="top-actions">
+        <button id="budget-button" class="quiet budget-pill" disabled>
+          <svg><use href="#i-clock" /></svg>
+          <span class="budget-meter" id="budget-meter" aria-hidden="true" hidden>
+            <i id="budget-meter-fill"></i>
+          </span>
+          <span id="budget-label">总预算</span>
         </button>
+        <button id="new-task-button" class="quiet btn-outline" hidden>＋ 新建任务</button>
         <button id="stop-button" class="stop" hidden>
-          <span aria-hidden="true">■</span><span id="stop-label">停止任务</span>
+          <svg class="stop-icon" aria-hidden="true"><use href="#i-stop" /></svg>
+          <span id="stop-label">停止任务</span>
         </button>
-        <button id="show-guide" class="quiet" title="使用指引" aria-label="使用指引">
-          使用指引
+        <span class="top-divider desktop-only" aria-hidden="true"></span>
+        <button
+          id="toggle-sidebar"
+          class="icon-button desktop-only"
+          type="button"
+          title="收起或展开对话栏"
+          aria-label="收起或展开对话栏"
+          aria-pressed="false"
+        >
+          <svg><use href="#i-sidebar" /></svg>
+        </button>
+        <button id="show-guide" class="icon-button" title="使用指引" aria-label="使用指引">
+          <svg><use href="#i-help" /></svg>
         </button>
         <div class="language-switch" role="group" aria-label="Language">
           <button data-lang="zh" lang="zh-CN">中文</button
           ><button data-lang="en" lang="en">English</button>
         </div>
+        <button
+          id="mobile-menu-button"
+          class="icon-button mobile-only"
+          type="button"
+          title="更多操作"
+          aria-label="更多操作"
+          aria-expanded="false"
+        >
+          <svg><use href="#i-more" /></svg>
+        </button>
       </div>
     </header>
-    <main class="workspace">
-      <aside class="conversation" aria-label="对话">
+
+    <div class="mobile-tabs" id="mobile-tabs" role="tablist" aria-label="切换视图">
+      <button
+        type="button"
+        class="mobile-tab"
+        data-mobile-tab="chat"
+        role="tab"
+        aria-selected="true"
+      >
+        对话
+      </button>
+      <button
+        type="button"
+        class="mobile-tab"
+        data-mobile-tab="preview"
+        role="tab"
+        aria-selected="false"
+      >
+        <span>成果预览</span>
+        <span class="mobile-tab-badge" id="mobile-preview-badge" hidden></span>
+      </button>
+    </div>
+
+    <main class="workspace" id="workspace" data-mobile-tab="chat">
+      <aside class="conversation" id="conversation" aria-label="对话">
         <div class="conversation-heading">
-          <h2>对话</h2>
-          <span id="status-label" role="status">正在连接</span>
+          <div class="conversation-heading-left">
+            <h2>对话</h2>
+            <span id="status-label" role="status">正在连接</span>
+          </div>
+          <button
+            id="collapse-sidebar"
+            class="icon-button desktop-only"
+            type="button"
+            title="收起对话栏"
+            aria-label="收起对话栏"
+          >
+            <svg><use href="#i-chevron-left" /></svg>
+          </button>
         </div>
         <div id="workspace-picker" hidden>
-          <label>工作区<select id="task-workspace" aria-label="选择工作区"></select></label
-          ><input
+          <label
+            ><span class="picker-label">工作区</span
+            ><select id="task-workspace" aria-label="选择工作区"></select
+          ></label>
+          <input
             id="workspace-name"
             aria-label="新工作区名称"
             placeholder="新工作区名称"
             maxlength="80"
           />
         </div>
-        <div id="feed" class="feed" tabindex="0" aria-label="对话记录"></div>
-        <div class="current-activity" id="current-activity" hidden>
-          <span class="spinner" aria-hidden="true"></span><span id="activity-text"></span>
+        <div class="feed-wrap">
+          <div id="feed" class="feed" tabindex="0" aria-label="对话记录"></div>
+          <div class="feed-fade" aria-hidden="true"></div>
         </div>
-        <details id="execution-details" class="execution-details" hidden>
-          <summary>执行详情<span id="tool-count"></span></summary>
-          <div id="execution-entries" tabindex="0"></div>
-        </details>
+        <div class="activity-dock" id="activity-dock">
+          <div class="current-activity" id="current-activity" hidden>
+            <span class="spinner" aria-hidden="true"></span><span id="activity-text"></span>
+          </div>
+          <details id="execution-details" class="execution-details" hidden>
+            <summary>
+              <span>执行详情</span>
+              <span id="tool-count"></span>
+            </summary>
+            <div id="execution-entries" tabindex="0"></div>
+          </details>
+        </div>
         <form id="feedback-form" class="composer">
-          <textarea
-            id="feedback"
-            rows="3"
-            maxlength="30000"
-            aria-label="任务需求或补充要求"
-            placeholder="描述你想完成的成果…"
-            required
-          ></textarea>
-          <div class="composer-footer">
-            <span id="composer-hint">Enter 发送 · Shift+Enter 换行</span
-            ><button id="send-button" class="primary" type="submit" disabled>
-              <span id="send-label">发送</span><svg><use href="#i-arrow" /></svg>
-            </button>
+          <div id="budget-presets" class="budget-presets" hidden>
+            <span class="presets-label">快捷预算</span>
+            <button type="button" class="preset-chip" data-preset-sec="900">15 分钟</button>
+            <button type="button" class="preset-chip" data-preset-sec="1800">30 分钟</button>
+            <button type="button" class="preset-chip" data-preset-sec="3600">1 小时</button>
+          </div>
+          <div class="composer-card">
+            <textarea
+              id="feedback"
+              rows="3"
+              maxlength="30000"
+              aria-label="任务需求或补充要求"
+              placeholder="描述你想完成的成果…"
+              required
+            ></textarea>
+            <div class="composer-footer">
+              <span id="composer-hint">Enter 发送 · Shift+Enter 换行</span
+              ><button id="send-button" class="primary" type="submit" disabled>
+                <span id="send-label">发送</span><svg><use href="#i-arrow" /></svg>
+              </button>
+            </div>
           </div>
         </form>
       </aside>
+      <div
+        id="split-resizer"
+        class="split-resizer desktop-only"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="调整对话栏宽度"
+        tabindex="0"
+      ></div>
       <section class="delivery" aria-label="交付与预览">
         <div class="delivery-heading">
           <h1 id="task-title">开始一次持续交付</h1>
@@ -99,22 +225,44 @@
         </div>
         <p id="state-notice" class="notice" role="status" hidden></p>
         <nav id="versions" class="versions" aria-label="交付版本"></nav>
-        <section id="version-overview" class="version-overview" aria-label="本版改动" hidden>
-          <h2>本版改动</h2>
-          <p id="release-note"></p>
-        </section>
         <section class="preview-panel" id="preview-panel" aria-label="版本预览">
           <div class="preview-toolbar">
-            <h2 id="preview-title">成果预览</h2>
+            <div class="preview-toolbar-left">
+              <h2 id="preview-title">成果预览</h2>
+              <span id="preview-file-crumb" class="file-crumb" hidden></span>
+            </div>
             <div class="preview-actions">
+              <div class="viewport-switch desktop-only" role="group" aria-label="预览视口">
+                <button
+                  type="button"
+                  id="viewport-desktop"
+                  class="icon-button"
+                  title="桌面视口"
+                  aria-label="桌面视口"
+                  aria-pressed="true"
+                >
+                  <svg><use href="#i-desktop" /></svg>
+                </button>
+                <button
+                  type="button"
+                  id="viewport-mobile"
+                  class="icon-button"
+                  title="手机视口"
+                  aria-label="手机视口"
+                  aria-pressed="false"
+                >
+                  <svg><use href="#i-mobile" /></svg>
+                </button>
+              </div>
+              <span class="toolbar-divider desktop-only" aria-hidden="true"></span>
               <button id="preview-home" class="quiet" title="重新打开本版预览入口" disabled>
-                预览首页
+                <svg><use href="#i-refresh" /></svg><span>预览首页</span>
               </button>
               <a id="open-preview" class="quiet" target="_blank" rel="noopener noreferrer" hidden
-                >独立打开<svg><use href="#i-out" /></svg
+                ><span>独立打开</span><svg><use href="#i-out" /></svg
               ></a>
               <a id="download" class="quiet" download hidden
-                >下载<svg><use href="#i-down" /></svg
+                ><span>下载</span><svg><use href="#i-down" /></svg
               ></a>
               <button
                 id="expand-preview"
@@ -127,39 +275,56 @@
               </button>
             </div>
           </div>
-          <div class="preview-stage">
-            <iframe
-              id="artifact"
-              title="交付成果预览"
-              sandbox="allow-scripts allow-downloads"
-              hidden
-            ></iframe>
+          <section id="version-overview" class="version-overview" aria-label="本版改动" hidden>
+            <h2>本版改动</h2>
+            <p id="release-note"></p>
+          </section>
+          <div class="preview-stage" id="preview-stage">
+            <div class="preview-frame-wrap" id="preview-frame-wrap">
+              <iframe
+                id="artifact"
+                title="交付成果预览"
+                sandbox="allow-scripts allow-downloads"
+                hidden
+              ></iframe>
+            </div>
             <div id="preview-empty" class="preview-empty">
               <span id="preview-spinner" class="spinner" hidden></span>
               <h3 id="empty-title">让成果先到手，再不断完善。</h3>
               <p id="empty-copy">描述需求后开始。每次交付都可以预览、下载。</p>
             </div>
           </div>
+          <div id="release-info" class="release-info" hidden>
+            <details id="release-details" class="release-details">
+              <summary>
+                <span class="summary-dot" id="checks-summary-dot" aria-hidden="true"></span>
+                <span>交付详情</span>
+                <span id="checks-summary-count" class="summary-count"></span>
+              </summary>
+              <div class="drawer-body">
+                <p id="release-time" class="muted"></p>
+                <div id="check-list"></div>
+              </div>
+            </details>
+            <details id="release-files" class="release-details">
+              <summary>
+                <span>文件</span>
+                <span id="files-summary-count" class="summary-count"></span>
+              </summary>
+              <div class="drawer-body">
+                <div class="file-search">
+                  <input
+                    id="file-filter"
+                    type="search"
+                    placeholder="按文件名搜索"
+                    aria-label="按文件名搜索"
+                  />
+                </div>
+                <div id="file-list"></div>
+              </div>
+            </details>
+          </div>
         </section>
-        <div id="release-info" class="release-info" hidden>
-          <details id="release-details" class="release-details">
-            <summary>交付详情</summary>
-            <p id="release-time" class="muted"></p>
-            <div id="check-list"></div>
-          </details>
-          <details id="release-files" class="release-details">
-            <summary>文件</summary>
-            <div class="file-search">
-              <input
-                id="file-filter"
-                type="search"
-                placeholder="按文件名搜索"
-                aria-label="按文件名搜索"
-              />
-            </div>
-            <div id="file-list"></div>
-          </details>
-        </div>
       </section>
     </main>
     <dialog id="budget-dialog">
@@ -189,7 +354,9 @@
     </dialog>
     <div id="guide-layer" popover="manual" hidden>
       <div id="guide-highlight"></div>
-      <span id="guide-hand" aria-hidden="true">☝</span>
+      <span id="guide-hand" aria-hidden="true"
+        ><svg><use href="#i-pointer" /></svg
+      ></span>
       <section id="quick-guide">
         <div class="dialog-heading">
           <strong id="guide-title"></strong
