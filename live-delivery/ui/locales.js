@@ -158,6 +158,18 @@
     '首版可用，逐版改进。': 'A usable first version. Better with each delivery.',
     '＋ 新工作区': '＋ New workspace',
     '＋ 新建任务': '+ New task',
+    收起或展开对话栏: 'Toggle conversation sidebar',
+    更多操作: 'More actions',
+    切换视图: 'Switch view',
+    收起对话栏: 'Collapse conversation',
+    快捷预算: 'Quick budget',
+    '15 分钟': '15m',
+    '30 分钟': '30m',
+    '1 小时': '1h',
+    调整对话栏宽度: 'Resize conversation panel',
+    预览视口: 'Preview viewport',
+    桌面视口: 'Desktop viewport',
+    手机视口: 'Mobile viewport',
   };
   const storageKey = 'live-delivery-ui-language';
   let lang = 'zh';

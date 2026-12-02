@@ -247,7 +247,14 @@
       : (data?.agentOutput ?? []).filter(
           (o) => !messages.some((m) => m.role === 'agent' && m.text.trim() === o.text.trim()),
         );
-    const signature = JSON.stringify([composing, messages, outputs, data?.feedback, i18n.lang]);
+    const signature = JSON.stringify([
+      composing,
+      messages,
+      outputs,
+      data?.feedback,
+      selected,
+      i18n.lang,
+    ]);
     if (signature === feedSignature) return;
     feedSignature = signature;
     const feed = $('feed'),
@@ -270,16 +277,20 @@
       .map((m) => {
         if (m.role === 'event') {
           if (m.kind === 'published')
-            return `<button class="delivery-event" data-version="${m.version}">${icon('check')}<span>${t('V{id} 已交付', { id: m.version })}</span><time>${relative(m.ts)}</time></button>`;
+            return `<button class="delivery-event" data-version="${m.version}" data-active="${m.version === selected}"><span class="event-check">${icon('check')}</span><span>${t('V{id} 已交付', { id: m.version })}</span><time>${relative(m.ts)}</time></button>`;
           return '';
         }
         const receipt = data.feedback?.find((f) => f.id === m.id);
-        return `<article class="message ${m.role === 'user' ? 'user' : 'agent'}" ${m.source === 'output' ? `data-output-id="${esc(m.id)}"` : ''}><div class="message-label">${m.role === 'user' ? '' : `${m.status === 'streaming' && active() ? '<span class="live-dot"></span>' : ''}Agent`}</div><p>${esc(m.text)}</p>${receipt ? `<span class="receipt">${t(receipt.status === 'queued' ? '未读' : '已读')}</span>` : ''}</article>`;
+        return `<article class="message ${m.role === 'user' ? 'user' : 'agent'}" ${m.source === 'output' ? `data-output-id="${esc(m.id)}"` : ''}><div class="message-label">${m.role === 'user' ? '' : `<span class="agent-badge" aria-hidden="true"><img src="assets/qwen-mark.svg" alt="" /></span>${m.status === 'streaming' && active() ? '<span class="live-dot"></span>' : ''}Agent`}</div><p>${esc(m.text)}</p>${receipt ? `<span class="receipt">${t(receipt.status === 'queued' ? '未读' : '已读')}</span>` : ''}</article>`;
       })
       .join('');
-    feed
-      .querySelectorAll('[data-version]')
-      .forEach((b) => (b.onclick = () => selectVersion(Number(b.dataset.version))));
+    feed.querySelectorAll('[data-version]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          selectVersion(Number(b.dataset.version));
+          if (innerWidth <= 900) setMobileTab('preview');
+        }),
+    );
     feed.scrollTop = bottom ? feed.scrollHeight : oldScroll;
   }
   function renderActivity() {
@@ -304,10 +315,13 @@
     const bottom = list.scrollHeight - list.clientHeight - list.scrollTop < 32,
       scroll = list.scrollTop;
     list.innerHTML = events
-      .map(
-        (e) =>
-          `<article class="tool" data-status="${esc(e.status)}">${e.status === 'running' && running ? '<span class="live-dot"></span>' : ''}<code>${esc([e.detail || e.tool, ...(e.files ?? [])].filter(Boolean).join(' · '))}</code><small>${t(e.status === 'interrupted' ? '已中断' : e.status === 'failed' ? '调用失败' : e.status === 'running' && running ? '执行中' : e.status === 'running' ? '未收到完成记录' : '调用结束')} · ${relative(e.ts)}</small></article>`,
-      )
+      .map((e) => {
+        const parts = [];
+        for (const item of [e.detail || e.tool, ...(e.files ?? [])]) {
+          if (item && !parts.includes(item)) parts.push(item);
+        }
+        return `<article class="tool" data-status="${esc(e.status)}"><div class="tool-head">${e.status === 'running' && running ? '<span class="live-dot"></span>' : '<span class="tool-dot" aria-hidden="true"></span>'}<code>${esc(parts.join(' · '))}</code></div><small>${t(e.status === 'interrupted' ? '已中断' : e.status === 'failed' ? '调用失败' : e.status === 'running' && running ? '执行中' : e.status === 'running' ? '未收到完成记录' : '调用结束')} · ${relative(e.ts)}</small></article>`;
+      })
       .join('');
     list.scrollTop = bottom ? list.scrollHeight : scroll;
   }
@@ -319,6 +333,12 @@
       ...r,
       title: r.title ?? t('已交付'),
     }));
+    const badge = $('mobile-preview-badge');
+    if (badge) {
+      const latestVer = releases.at(-1)?.version;
+      badge.hidden = !latestVer;
+      badge.textContent = latestVer ? `V${latestVer}` : '';
+    }
     const signature = JSON.stringify([
       cards.map((r) => [r.version, r.ts, r.title, r.note]),
       planned,
@@ -335,7 +355,7 @@
         cards
           .map(
             (r, i) =>
-              `<button class="version" data-version="${r.version}" aria-pressed="${r.version === selected}"><span class="version-heading"><b>V${r.version}</b>${i === releases.length - 1 ? `<span class="latest">${t('最新')}</span>` : ''}</span><strong class="version-title">${esc(r.title)}</strong><span class="version-note">${esc(r.note || t('未记录改动说明'))}</span><small>${t('开始后 {duration} 交付', { duration: relative(r.ts) })}</small></button>`,
+              `<button class="version" data-version="${r.version}" aria-pressed="${r.version === selected}"><span class="version-heading"><span class="version-id-wrap"><span class="version-dot" aria-hidden="true"></span><b>V${r.version}</b></span>${i === releases.length - 1 ? `<span class="latest">${t('最新')}</span>` : ''}</span><strong class="version-title">${esc(r.title)}</strong><span class="version-note">${esc(r.note || t('未记录改动说明'))}</span><small>${t('开始后 {duration} 交付', { duration: relative(r.ts) })}</small></button>`,
           )
           .join('') +
         planned
@@ -406,6 +426,12 @@
     const supported = entry && fileKind(entry) !== 'unsupported';
     const title = r ? (r.title ?? t('成果预览')) : t('成果预览');
     $('preview-title').textContent = r ? `V${r.version} · ${title}` : title;
+    const crumb = $('preview-file-crumb');
+    if (crumb) {
+      crumb.hidden = !entry;
+      crumb.textContent = entry || '';
+      crumb.title = entry || '';
+    }
     $('artifact').hidden = !supported;
     $('preview-empty').hidden = !!supported;
     $('preview-home').disabled = !r;
@@ -417,6 +443,15 @@
     if (r) {
       $('download').href = r.downloadUrl;
       $('download').download = `${data.task.title}-v${r.version}.zip`;
+      const checks = r.checks ?? [];
+      const passed = checks.filter((c) => c.result === 'passed').length;
+      const failed = checks.some((c) => c.result === 'failed');
+      const dot = $('checks-summary-dot');
+      if (dot) dot.dataset.status = !checks.length ? 'none' : failed ? 'failed' : 'passed';
+      const checksCount = $('checks-summary-count');
+      if (checksCount) checksCount.textContent = checks.length ? `${passed}/${checks.length}` : '';
+      const filesCount = $('files-summary-count');
+      if (filesCount) filesCount.textContent = `(${(r.files ?? []).length})`;
     }
     if (entry) $('open-preview').href = fileUrl(r, entry, fileKind(entry) === 'text');
     if (supported) {
@@ -452,20 +487,22 @@
     $('check-list').innerHTML = r.checks
       .map(
         (c) =>
-          `<div class="check"><strong>${esc(c.label)}</strong><span>${t(c.source === 'agent' ? '模型自检' : '宿主验证')} · ${t(c.result === 'passed' ? '通过' : c.result === 'failed' ? '未通过' : '未验证')}</span>${c.evidence ? `<p>${esc(c.evidence)}</p>` : ''}</div>`,
+          `<div class="check" data-result="${esc(c.result)}"><strong>${esc(c.label)}</strong><span>${t(c.source === 'agent' ? '模型自检' : '宿主验证')} · ${t(c.result === 'passed' ? '通过' : c.result === 'failed' ? '未通过' : '未验证')}</span>${c.evidence ? `<p>${esc(c.evidence)}</p>` : ''}</div>`,
       )
       .join('');
   }
   function renderFiles() {
     const r = release();
     if (!r) return;
+    const entry =
+      fileOverride && r.files.some((f) => f.path === fileOverride) ? fileOverride : r.previewEntry;
     const filter = $('file-filter').value.toLowerCase();
     $('file-list').innerHTML = r.files
       .filter((f) => f.path.toLowerCase().includes(filter))
       .slice(0, 200)
       .map(
         (f) =>
-          `<div class="file-row"><button data-file="${esc(f.path)}">${esc(f.path)}</button><a href="${esc(fileUrl(r, f.path))}?download=1" download>${t('下载')}</a></div>`,
+          `<div class="file-row" data-active="${f.path === entry}"><button data-file="${esc(f.path)}">${esc(f.path)}</button><a href="${esc(fileUrl(r, f.path))}?download=1" download>${t('下载')}</a></div>`,
       )
       .join('');
     $('file-list')
@@ -485,6 +522,7 @@
     followLatest = false;
     fileOverride = null;
     persist();
+    renderFeed();
     renderVersions();
     renderPreview(true);
   }
@@ -494,6 +532,7 @@
       manager = data?.workbench;
     $('status-label').textContent = t(state.label);
     $('status-label').dataset.state = state.kind;
+    if ($('run-select-dot')) $('run-select-dot').dataset.state = state.kind;
     $('new-task-button').hidden = !manager?.canCreateTask;
     $('new-task-button').disabled = !connected || busy;
     const catalog = JSON.stringify([manager?.runs, i18n.lang]);
@@ -505,10 +544,14 @@
           .map((r) => `<option value="${esc(r.id)}">${esc(r.title)}</option>`)
           .join('');
     }
-    $('run-select').hidden = !manager?.runs?.length;
+    const hasRuns = !!manager?.runs?.length;
+    $('run-select').hidden = !hasRuns;
+    if ($('run-select-wrap')) $('run-select-wrap').hidden = !hasRuns;
+    if ($('run-select-divider')) $('run-select-divider').hidden = !hasRuns;
     $('run-select').value = composing ? '' : (runId ?? '');
     $('workspace-picker').hidden = !composing;
     renderWorkspaceChoices();
+    const budgetSec = budgetSeconds();
     $('budget-label').textContent = t(
       continuing()
         ? '继续执行预算 {duration}'
@@ -516,9 +559,32 @@
           ? '本次预算 {duration}'
           : '总预算 {duration}',
       {
-        duration: duration(budgetSeconds()),
+        duration: duration(budgetSec),
       },
     );
+    const meter = $('budget-meter'),
+      meterFill = $('budget-meter-fill');
+    if (meter && meterFill) {
+      const showMeter = !!task && budgetSec > 0 && !composing;
+      meter.hidden = !showMeter;
+      if (showMeter) {
+        const pct = Math.min(
+          100,
+          Math.max(2, Math.round(((task.elapsedSec ?? 0) / budgetSec) * 100)),
+        );
+        meterFill.style.width = `${pct}%`;
+        meter.dataset.warn = String(pct >= 85);
+      }
+    }
+    const presets = $('budget-presets');
+    if (presets) {
+      presets.hidden = !composing;
+      if (composing) {
+        presets.querySelectorAll('[data-preset-sec]').forEach((chip) => {
+          chip.setAttribute('aria-pressed', String(Number(chip.dataset.presetSec) === budgetSec));
+        });
+      }
+    }
     $('budget-button').disabled =
       !connected || busy || !(composing || continuing() || data?.capabilities?.settings);
     $('stop-button').hidden = !task || (!data?.capabilities?.wrapUp && state.kind !== 'stopping');
@@ -947,6 +1013,123 @@
       showGuideStep();
     }
   };
+  function setMobileTab(tab) {
+    const ws = $('workspace');
+    if (!ws) return;
+    ws.dataset.mobileTab = tab;
+    document.querySelectorAll('#mobile-tabs [data-mobile-tab]').forEach((btn) => {
+      btn.setAttribute('aria-selected', String(btn.dataset.mobileTab === tab));
+    });
+  }
+  document.querySelectorAll('#mobile-tabs [data-mobile-tab]').forEach((btn) => {
+    btn.onclick = () => setMobileTab(btn.dataset.mobileTab);
+  });
+
+  const topbar = document.querySelector('.topbar');
+  function closeMobileMenu() {
+    topbar?.classList.remove('mobile-menu-open');
+    $('mobile-menu-button')?.setAttribute('aria-expanded', 'false');
+  }
+  if ($('mobile-menu-button')) {
+    $('mobile-menu-button').onclick = (e) => {
+      e.stopPropagation();
+      const open = topbar.classList.toggle('mobile-menu-open');
+      $('mobile-menu-button').setAttribute('aria-expanded', String(open));
+    };
+    document.addEventListener('click', (e) => {
+      if (topbar.classList.contains('mobile-menu-open') && !topbar.contains(e.target))
+        closeMobileMenu();
+    });
+  }
+
+  const sidebarKey = `${base}:chat-collapsed`;
+  const widthKey = `${base}:chat-width`;
+  function applyChatWidth(px) {
+    const clamped = Math.max(260, Math.min(520, Math.round(px)));
+    document.documentElement.style.setProperty('--chat-width', `${clamped}px`);
+    try {
+      localStorage.setItem(widthKey, String(clamped));
+    } catch (_) {}
+  }
+  function setChatCollapsed(collapsed) {
+    $('workspace')?.classList.toggle('is-chat-collapsed', collapsed);
+    $('toggle-sidebar')?.setAttribute('aria-pressed', String(collapsed));
+    try {
+      localStorage.setItem(sidebarKey, collapsed ? '1' : '0');
+    } catch (_) {}
+  }
+  try {
+    const savedWidth = Number(localStorage.getItem(widthKey));
+    if (savedWidth >= 260 && savedWidth <= 520)
+      document.documentElement.style.setProperty('--chat-width', `${savedWidth}px`);
+    if (localStorage.getItem(sidebarKey) === '1') setChatCollapsed(true);
+  } catch (_) {}
+  if ($('toggle-sidebar')) {
+    $('toggle-sidebar').onclick = () =>
+      setChatCollapsed(!$('workspace')?.classList.contains('is-chat-collapsed'));
+  }
+  if ($('collapse-sidebar')) {
+    $('collapse-sidebar').onclick = () => setChatCollapsed(true);
+  }
+
+  const resizer = $('split-resizer');
+  if (resizer) {
+    resizer.onpointerdown = (e) => {
+      if (innerWidth <= 900) return;
+      e.preventDefault();
+      resizer.classList.add('is-dragging');
+      resizer.setPointerCapture(e.pointerId);
+      const onMove = (ev) => applyChatWidth(ev.clientX);
+      const onUp = () => {
+        resizer.classList.remove('is-dragging');
+        resizer.removeEventListener('pointermove', onMove);
+        resizer.removeEventListener('pointerup', onUp);
+        resizer.removeEventListener('pointercancel', onUp);
+      };
+      resizer.addEventListener('pointermove', onMove);
+      resizer.addEventListener('pointerup', onUp);
+      resizer.addEventListener('pointercancel', onUp);
+    };
+    resizer.onkeydown = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const cur = $('conversation')?.getBoundingClientRect().width || 340;
+      applyChatWidth(cur + (e.key === 'ArrowRight' ? 24 : -24));
+    };
+  }
+
+  if ($('viewport-desktop') && $('viewport-mobile')) {
+    const setPreviewMode = (mobile) => {
+      $('preview-stage')?.classList.toggle('is-mobile-preview', mobile);
+      $('viewport-desktop').setAttribute('aria-pressed', String(!mobile));
+      $('viewport-mobile').setAttribute('aria-pressed', String(mobile));
+    };
+    $('viewport-desktop').onclick = () => setPreviewMode(false);
+    $('viewport-mobile').onclick = () => setPreviewMode(true);
+  }
+
+  if ($('version-overview')) {
+    $('version-overview').onclick = () => $('version-overview').classList.toggle('is-expanded');
+  }
+
+  document.querySelectorAll('#budget-presets [data-preset-sec]').forEach((chip) => {
+    chip.onclick = () => {
+      const seconds = Number(chip.dataset.presetSec);
+      if (!Number.isSafeInteger(seconds)) return;
+      budgetDraft = { seconds, manual: true };
+      persist();
+      safeRender();
+    };
+  });
+
+  const feedbackEl = $('feedback');
+  function autoResizeFeedback() {
+    if (!feedbackEl) return;
+    feedbackEl.style.height = 'auto';
+    feedbackEl.style.height = `${Math.min(190, Math.max(62, feedbackEl.scrollHeight))}px`;
+  }
+  feedbackEl?.addEventListener('input', autoResizeFeedback);
+
   window.addEventListener('resize', positionGuide);
   document.addEventListener('scroll', positionGuide, true);
   i18n.apply();
