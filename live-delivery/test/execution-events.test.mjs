@@ -82,6 +82,25 @@ test('trajectory tail merges status by ID, ignores partial lines and stays bound
   fs.writeFileSync(file, 'malformed\n' + record('new', 'item.started') + '\n');
   assert.equal(readExecutionTrace(file, dir, 104).events[0].id, 'new');
 });
+test('trajectory tail keeps a complete first record at the byte limit', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-events-boundary-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'trajectory.jsonl');
+  const event =
+    JSON.stringify({
+      type: 'item.completed',
+      item: { id: 'edge', type: 'command_execution', command: 'git status', exit_code: 0 },
+    }) + '\n';
+  const padding = ' '.repeat(256 * 1024 - Buffer.byteLength(event) - 1) + '\n';
+  fs.writeFileSync(file, '\n' + event + padding);
+
+  const { events } = readExecutionTrace(file, dir);
+  assert.deepEqual(
+    events.map(({ id, order }) => [id, order]),
+    [['edge', 1]],
+  );
+});
+
 test('CLI PostToolUse records public metadata and keeps only recent events', (t) => {
   const workspaceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-hook-events-'));
   t.after(() => fs.rmSync(workspaceDir, { recursive: true, force: true }));
