@@ -102,6 +102,8 @@ Continuing a completed task keeps its conversation and all version previews in t
 
 Use **Quick guide** in the header for pointers; close or reopen it anytime. Budgets accept minutes, hours, or days, up to 7 days. Delivery times are estimates; stopping waits for the current tool to finish.
 
+When specifying a budget in the task text, use a complete unit such as `5m` or `5 minutes`. Words such as `milliseconds` and `months` do not set the task budget.
+
 Use the workbench on a trusted network. For local access or SSH forwarding, set `QWEN_LD_BIND_HOST=127.0.0.1` before starting Codex.
 
 Plugin **0.1.0**, tested with Codex **0.166.0 / 0.167.1**.
