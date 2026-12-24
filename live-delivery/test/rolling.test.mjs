@@ -209,6 +209,9 @@ test('task duration recognition does not confuse video length or per-version int
     ['Complete this task within 4 min', 240],
     ['总执行时间为0.5小时', 1800],
     ['总时间3分钟，改为总时间5分钟', 300],
+    ['时间预算3min内完成', 180],
+    ['Total time: 45s.', 45],
+    ['Total time: 5m. Total budget: 60 samples.', 300],
   ])
     assert.equal(requestedBudget(text), seconds, text);
   for (const text of [
@@ -217,6 +220,10 @@ test('task duration recognition does not confuse video length or per-version int
     '模拟运动3分钟',
     'a 3 minute video',
     '总时间10天',
+    'time budget: 60 milliseconds',
+    'time budget: 60ms',
+    'total budget: 2 months',
+    'total budget: 30 samples',
   ])
     assert.equal(requestedBudget(text), undefined, text);
 });

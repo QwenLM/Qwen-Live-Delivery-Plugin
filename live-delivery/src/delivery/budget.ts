@@ -1,7 +1,7 @@
 /** Recognize explicit task limits, not durations of videos, simulations or delivery intervals. */
 export function requestedBudget(text: string): number | undefined {
   const duration =
-    '(\\d+(?:\\.\\d+)?)\\s*(秒|分钟|分|小时|天|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|[smhd])';
+    '(\\d+(?:\\.\\d+)?)\\s*(秒|分钟|分|小时|天|(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|[smhd])(?![a-z_]))';
   const patterns = [
     new RegExp(
       '(?:总执行时间|总时间|总时长|执行上限|时间预算|总预算|total (?:time|budget)|time budget)\\s*(?:为|是|[:：=]|不超过|最多|限制为)?\\s*' +

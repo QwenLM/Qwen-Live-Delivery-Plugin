@@ -24,7 +24,7 @@ var QWEN_LD_BUDGET = (() => {
     requestedBudget: () => requestedBudget
   });
   function requestedBudget(text) {
-    const duration = "(\\d+(?:\\.\\d+)?)\\s*(\u79D2|\u5206\u949F|\u5206|\u5C0F\u65F6|\u5929|seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|[smhd])";
+    const duration = "(\\d+(?:\\.\\d+)?)\\s*(\u79D2|\u5206\u949F|\u5206|\u5C0F\u65F6|\u5929|(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|[smhd])(?![a-z_]))";
     const patterns = [
       new RegExp(
         "(?:\u603B\u6267\u884C\u65F6\u95F4|\u603B\u65F6\u95F4|\u603B\u65F6\u957F|\u6267\u884C\u4E0A\u9650|\u65F6\u95F4\u9884\u7B97|\u603B\u9884\u7B97|total (?:time|budget)|time budget)\\s*(?:\u4E3A|\u662F|[:\uFF1A=]|\u4E0D\u8D85\u8FC7|\u6700\u591A|\u9650\u5236\u4E3A)?\\s*" + duration,
