@@ -175,15 +175,18 @@ function serveVersionZip(cfg: CdConfig, res: ServerResponse, id: string, version
     const entries: ZipEntry[] = [];
     const state = readState(cfg.workspaceDir, id);
     const expected = state?.publishes.find((p) => p.version === version)?.artifact?.files;
+    // Match the snapshot by path once, independent of directory traversal order.
+    const byPath = expected && new Map(expected.map((item) => [item.path, item]));
     if (
-      expected &&
-      (expected.length !== files.length ||
-        expected.some((f) => !files.some((actual) => actual.relPath === f.path)))
+      byPath &&
+      (byPath.size !== expected.length ||
+        byPath.size !== files.length ||
+        files.some((f) => !byPath.has(f.relPath)))
     )
       throw new Error('Snapshot is incomplete.');
     for (const f of files) {
       const data = readFileSync(f.absPath),
-        manifest = expected?.find((item) => item.path === f.relPath);
+        manifest = byPath?.get(f.relPath);
       if (
         manifest &&
         (data.length !== manifest.bytes ||
