@@ -336,6 +336,40 @@ test('Qwen session replacement and resume preserve the right delivery and do not
   assert.equal(resolveSession(first).sessionKey, 'qwen-code:cleared');
 });
 
+test('transcript scans preserve split UTF-8 IDs and resume after the last complete line', async (t) => {
+  const { updateUsageFromTranscript, readUsage } = await import('../.test-build/usage.js');
+  const { decodeClaudeUsage } = await import('../.test-build/claude-usage.js');
+  const cfg = setup(t, { harness: 'claude-code' });
+  const { id } = beginCd(cfg, 'Meter', {}, 1000000).state;
+  const file = path.join(cfg.workspaceDir, 'transcript.jsonl');
+  const record = (input) =>
+    JSON.stringify({
+      timestamp: new Date(1000100).toISOString(),
+      type: 'assistant',
+      message: { id: '语音', usage: { input_tokens: input } },
+    });
+  // Place the first byte of the message ID at the end of a 64 KiB read.
+  const first = record(10);
+  const prefix = ' '.repeat(64 * 1024 - first.indexOf('语') - 1);
+  const complete = prefix + first + '\r\nmalformed\n' + ' '.repeat(150000) + record(15) + '\n';
+  const pending = record(20);
+  writeFileSync(file, complete + pending);
+  const scan = () => {
+    updateUsageFromTranscript(cfg, file, decodeClaudeUsage);
+    return readUsage(cfg.workspaceDir, id);
+  };
+  const usage = scan();
+  assert.equal(usage.scanOffset, Buffer.byteLength(complete));
+  assert.equal(usage.input, 15);
+  assert.deepEqual(Object.keys(usage.seen), ['语音']);
+  assert.deepEqual(scan(), usage);
+  writeFileSync(file, '\n', { flag: 'a' });
+  const resumed = scan();
+  assert.equal(resumed.scanOffset, Buffer.byteLength(complete + pending + '\n'));
+  assert.equal(resumed.input, 20);
+  assert.deepEqual(scan(), resumed);
+});
+
 test('transcript estimates deduplicate Claude messages and Codex totals, excluding earlier turns', async (t) => {
   const { updateUsageFromTranscript, readUsage } = await import('../.test-build/usage.js');
   const { decodeCodexUsage } = await import('../.test-build/codex-usage.js');
