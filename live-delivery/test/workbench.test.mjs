@@ -29,6 +29,7 @@ import {
   confirmTurnEnd,
 } from '../.test-build/controls.js';
 import { buildReadModel } from '../.test-build/read-model.js';
+import { writeState } from '../.test-build/state.js';
 import { shouldOpenBrowser, openDeliveryOnce } from '../.test-build/browser.js';
 import { createDeliveryServer } from '../.test-build/http.js';
 
@@ -368,6 +369,41 @@ test('HTTP read model uses explicit entry, protects mutations, isolates HTML, se
     buildReadModel({ ...cfg, readOnly: true }, currentState(cfg), 'test').capabilities.feedback,
     false,
   );
+});
+
+test('version ZIP matches files by path regardless of manifest order', async (t) => {
+  const cfg = setup(t);
+  beginCd(cfg, 'Site', { milestones: plan });
+  assert.equal(publish(cfg, { milestone_id: 'first' }).ok, true);
+  const state = currentState(cfg);
+  const artifact = state.publishes[0].artifact;
+  const server = createDeliveryServer(cfg);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  cfg.port = server.address().port;
+  authorizeConfig(cfg);
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const download = () => {
+    writeState(cfg.workspaceDir, state);
+    return fetch(`http://127.0.0.1:${cfg.port}/live-delivery/zip/${state.id}/1`);
+  };
+
+  artifact.files.reverse();
+  const archive = await download();
+  assert.equal(archive.status, 200);
+  const bytes = Buffer.from(await archive.arrayBuffer());
+  assert.ok(bytes.includes(Buffer.from('site/assets/app.js')));
+  assert.ok(bytes.includes(Buffer.from('site/landing.html')));
+
+  // A matching count alone is insufficient. Both paths must be accounted for.
+  artifact.files[0] = artifact.files[1];
+  assert.equal((await download()).status, 500);
+
+  // Older snapshots may predate the per-file manifest.
+  delete artifact.files;
+  assert.equal((await download()).status, 200);
 });
 
 test('plan deadlines follow pending node targets and retain overdue deadlines without interval rearming', (t) => {

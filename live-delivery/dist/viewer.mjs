@@ -20705,10 +20705,11 @@ function serveVersionZip(cfg2, res, id, version2) {
     const entries = [];
     const state2 = readState(cfg2.workspaceDir, id);
     const expected = state2?.publishes.find((p) => p.version === version2)?.artifact?.files;
-    if (expected && (expected.length !== files.length || expected.some((f) => !files.some((actual) => actual.relPath === f.path))))
+    const byPath = expected && new Map(expected.map((item) => [item.path, item]));
+    if (byPath && (byPath.size !== expected.length || byPath.size !== files.length || files.some((f) => !byPath.has(f.relPath))))
       throw new Error("Snapshot is incomplete.");
     for (const f of files) {
-      const data = readFileSync3(f.absPath), manifest = expected?.find((item) => item.path === f.relPath);
+      const data = readFileSync3(f.absPath), manifest = byPath?.get(f.relPath);
       if (manifest && (data.length !== manifest.bytes || createHash3("sha256").update(data).digest("hex") !== manifest.sha256))
         throw new Error("Snapshot integrity mismatch.");
       entries.push({ name: f.relPath, data });
