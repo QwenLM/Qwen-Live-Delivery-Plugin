@@ -32,6 +32,29 @@ export function readUsage(workspaceDir: string, id: string): CdUsage | null {
   }
 }
 
+// Keep only the current JSONL record across reads. Decode after finding the
+// newline so a multi-byte character can straddle two buffers.
+function* transcriptLines(fd: number, start: number, end: number) {
+  const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, end - start));
+  const parts: Buffer[] = [];
+  let pos = start;
+  while (pos < end) {
+    const count = readSync(fd, buffer, 0, Math.min(buffer.length, end - pos), pos);
+    if (!count) return;
+    const bytes = buffer.subarray(0, count);
+    let from = 0;
+    for (let nl = bytes.indexOf(10); nl >= 0; nl = bytes.indexOf(10, from)) {
+      const tail = bytes.subarray(from, nl);
+      const line = parts.length ? Buffer.concat([...parts, tail]) : tail;
+      parts.length = 0;
+      from = nl + 1;
+      yield { text: line.toString('utf8'), next: pos + from };
+    }
+    if (from < count) parts.push(Buffer.from(bytes.subarray(from)));
+    pos += count;
+  }
+}
+
 // Claude may repeat a message's usage across content blocks; keep the greatest
 // observed counts for each message ID. Codex emits cumulative token_count
 // records, sometimes repeatedly; add only their deltas. Exclude pre-task turns.
@@ -53,13 +76,11 @@ export function updateUsageFromTranscript(
     }
     if (size <= cur.scanOffset) return;
     fd = openSync(transcriptPath, 'r');
-    const buf = Buffer.alloc(size - cur.scanOffset);
-    const count = readSync(fd, buf, 0, buf.length, cur.scanOffset);
-    const lastNl = buf.subarray(0, count).lastIndexOf(10);
-    if (lastNl < 0) return;
-    for (const line of buf.subarray(0, lastNl).toString('utf8').split('\n')) {
+    const start = cur.scanOffset;
+    for (const { text, next } of transcriptLines(fd, start, size)) {
+      cur.scanOffset = next;
       try {
-        const rec = JSON.parse(line);
+        const rec = JSON.parse(text);
         const ts = Date.parse(rec.timestamp);
         if (!Number.isFinite(ts)) continue;
         const sample = decode(rec);
@@ -82,7 +103,7 @@ export function updateUsageFromTranscript(
         /* Ignore malformed/unsupported records. */
       }
     }
-    cur.scanOffset += lastNl + 1;
+    if (cur.scanOffset === start) return;
     cur.ts = Date.now();
     atomicJson(usageFile(cfg.workspaceDir, id), cur);
   } catch {
