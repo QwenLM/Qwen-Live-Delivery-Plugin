@@ -20165,17 +20165,20 @@ function safeHref(raw) {
   return "#";
 }
 function renderInline(escaped) {
-  let out = escaped;
-  out = out.replace(/`([^`]+)`/g, (_m, code) => `<code>${code}</code>`);
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text, href) => {
-    const cleaned = safeHref(href.replace(/&amp;/g, "&"));
-    return `<a href="${escapeHtml(cleaned)}" rel="noopener noreferrer">${text}</a>`;
+  const spans = [];
+  const token = /<(\d+)>/g;
+  let out = escaped.replace(/`([^`]+)`/g, (_match, code) => `<${spans.push(code) - 1}>`);
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label, href) => {
+    const target = href.replace(token, (_m, i) => "`" + spans[Number(i)] + "`");
+    if (/[)\s]/.test(target)) return match;
+    const cleaned = safeHref(target.replace(/&amp;/g, "&"));
+    return `<a href="${escapeHtml(cleaned)}" rel="noopener noreferrer">${label}</a>`;
   });
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/__([^_]+)__/g, "<strong>$1</strong>");
   out = out.replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, "$1<em>$2</em>");
   out = out.replace(/(^|[^_])_([^_\s][^_]*?)_/g, "$1<em>$2</em>");
-  return out;
+  return out.replace(token, (_match, i) => `<code>${spans[Number(i)]}</code>`);
 }
 function renderMarkdown(source) {
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
