@@ -371,6 +371,38 @@ test('HTTP read model uses explicit entry, protects mutations, isolates HTML, se
   );
 });
 
+test('Markdown previews keep inline code literal inside surrounding markup', async (t) => {
+  const cfg = setup(t);
+  const name = 'guide.md';
+  writeFileSync(
+    path.join(cfg.workspaceDir, name),
+    [
+      '**Set `QWEN_LD_TIME_BUDGET`** and use `[docs](guide.md)` for [the `x[0] < y` example](guide.md).',
+      'Literal <0> and `<0>`. [Version](files/`v1`.txt) [Blocked](data:text/plain,`v1`)',
+      '[Not a link](files/`two words`.txt)',
+    ].join('\n\n'),
+  );
+  beginCd(cfg, 'Guide');
+  assert.equal(publish(cfg, { paths: [name], preview_entry: name }).ok, true);
+  const server = createDeliveryServer(cfg);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  cfg.port = server.address().port;
+  authorizeConfig(cfg);
+  const origin = `http://127.0.0.1:${cfg.port}`;
+  const model = await (await fetch(`${origin}${cfg.basePath}/api/state`)).json();
+  const preview = await fetch(origin + model.releases[0].previewUrl);
+  assert.equal(preview.status, 200);
+  const html = await preview.text();
+  assert.ok(html.includes('<strong>Set <code>QWEN_LD_TIME_BUDGET</code></strong>'));
+  assert.ok(html.includes('<code>[docs](guide.md)</code>'));
+  assert.match(html, /<a href="guide\.md"[^>]*>the <code>x\[0\] &lt; y<\/code> example<\/a>/);
+  assert.ok(html.includes('Literal &lt;0&gt; and <code>&lt;0&gt;</code>'));
+  assert.match(html, /<a href="files\/`v1`\.txt"[^>]*>Version<\/a>/);
+  assert.match(html, /<a href="#"[^>]*>Blocked<\/a>/);
+  assert.ok(html.includes('[Not a link](files/<code>two words</code>.txt)'));
+});
+
 test('version ZIP matches files by path regardless of manifest order', async (t) => {
   const cfg = setup(t);
   beginCd(cfg, 'Site', { milestones: plan });

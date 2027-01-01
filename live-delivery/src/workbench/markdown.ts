@@ -37,21 +37,20 @@ function safeHref(raw: string): string {
   return '#';
 }
 
-/**
- * Render inline markdown within already-HTML-escaped text. Order matters:
- * code spans first (their contents are literal), then links, then bold/italic.
- */
+/** Render inline Markdown within already-HTML-escaped text. */
 function renderInline(escaped: string): string {
-  let out = escaped;
+  // The input has no literal <n> tags. Stand-ins let surrounding markup span code
+  // without interpreting its contents as links, emphasis, or link-label delimiters.
+  const spans: string[] = [];
+  const token = /<(\d+)>/g;
+  let out = escaped.replace(/`([^`]+)`/g, (_match, code: string) => `<${spans.push(code) - 1}>`);
 
-  // Inline code: `code` — contents are already escaped; wrap verbatim.
-  out = out.replace(/`([^`]+)`/g, (_m, code: string) => `<code>${code}</code>`);
-
-  // Links: [text](href) — href was escaped, so &quot; etc. are decoded enough
-  // for scheme checks; scrub then re-escape the attribute.
-  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, href: string) => {
-    const cleaned = safeHref(href.replace(/&amp;/g, '&'));
-    return `<a href="${escapeHtml(cleaned)}" rel="noopener noreferrer">${text}</a>`;
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label: string, href: string) => {
+    // Backticks in a destination are URL text, not inline code.
+    const target = href.replace(token, (_m, i: string) => '`' + spans[Number(i)] + '`');
+    if (/[)\s]/.test(target)) return match;
+    const cleaned = safeHref(target.replace(/&amp;/g, '&'));
+    return `<a href="${escapeHtml(cleaned)}" rel="noopener noreferrer">${label}</a>`;
   });
 
   // Bold then italic (bold first so ** isn't eaten by * rule).
@@ -60,7 +59,7 @@ function renderInline(escaped: string): string {
   out = out.replace(/(^|[^*])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>');
   out = out.replace(/(^|[^_])_([^_\s][^_]*?)_/g, '$1<em>$2</em>');
 
-  return out;
+  return out.replace(token, (_match, i: string) => `<code>${spans[Number(i)]}</code>`);
 }
 
 type ListState = { type: 'ul' | 'ol'; open: boolean };

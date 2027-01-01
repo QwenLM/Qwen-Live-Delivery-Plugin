@@ -94,7 +94,7 @@ $ld:go Build an offline pendulum experiment. Let me adjust the length, pause the
 
 **Open the workbench URL printed in the CLI to view the plan, preview deliveries, and continue the conversation.** The link grants workbench access; keep it private and reopen the latest CLI link after a restart. The plugin tries to open a browser on a desktop. For a remote server, use the printed server address.
 
-1. After the first delivery, select a version on the right. Open **Files** to preview or download individual files.
+1. After the first delivery, select a version on the right. Open **Files** to preview or download individual files. In Markdown previews, identifiers in single backticks, such as `QWEN_LD_TIME_BUDGET`, can be copied as written.
 2. Add requirements on the left. **Enter sends; Shift+Enter inserts a newline.**
 3. Use **Time budget** in the header to control the total time, or **Stop task** to finish.
 
